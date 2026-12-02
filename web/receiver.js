@@ -11,10 +11,18 @@ let displayed = false;
 let controlsTimer;
 let scaleMode = 'auto';
 
-function post(path, payload = {}, signal) {
-  return fetch('/api/' + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal,
-  });
+async function post(path, payload, timeout) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeout);
+  try {
+    const response = await fetch('/api/' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload), signal: abort.signal,
+    });
+    return { ok: response.ok, data: await response.json() };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function error(message) {
@@ -23,7 +31,9 @@ function error(message) {
 }
 
 function fullscreen() {
-  if (!document.fullscreenElement) return screenView.requestFullscreen().catch(() => {});
+  if (document.fullscreenEnabled && !document.fullscreenElement) {
+    return screenView.requestFullscreen().catch(() => {});
+  }
 }
 
 function controls() {
@@ -48,6 +58,7 @@ function layout() {
   frame.style.top = `${Math.round((innerHeight - height * scale) * displayRatio / 2) / displayRatio}px`;
   $('scale').textContent = shouldFit ? '原尺寸' : '适应窗口';
   $('size').textContent = `${current.width} × ${current.height}`;
+  $('full').hidden = !document.fullscreenEnabled;
   $('full').textContent = document.fullscreenElement ? '退出全屏' : '进入全屏';
 }
 
@@ -81,6 +92,28 @@ function reset(message) {
   error(message);
 }
 
+async function drawFrame(blob, stream, [x, y, width, height]) {
+  const decodeBitmap = window.createImageBitmap;
+  const url = decodeBitmap ? null : URL.createObjectURL(blob);
+  let image;
+  try {
+    if (decodeBitmap) {
+      image = await decodeBitmap(blob);
+    } else {
+      image = new Image();
+      image.src = url;
+      await image.decode();
+    }
+    if (current !== stream) return;
+    if ((image.naturalWidth ?? image.width) !== width || (image.naturalHeight ?? image.height) !== height ||
+        (!displayed && (width !== stream.width || height !== stream.height))) throw new Error();
+    stream.canvas.drawImage(image, x, y);
+  } finally {
+    image?.close?.();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
 async function poll(stream) {
   let after = '0';
   let lost = false;
@@ -102,17 +135,9 @@ async function poll(stream) {
       }
       const rect = response.headers.get('X-Frame-Rect')?.split(',').map(Number);
       if (!rect || rect.length !== 4) throw new Error();
-      const [x, y, width, height] = rect;
-      const image = await createImageBitmap(await response.blob());
       const first = !displayed;
-      try {
-        if (current !== stream) return;
-        if (image.width !== width || image.height !== height ||
-            (first && (width !== stream.width || height !== stream.height))) throw new Error();
-        stream.canvas.drawImage(image, x, y);
-      } finally {
-        image.close();
-      }
+      await drawFrame(await response.blob(), stream, rect);
+      if (current !== stream) return;
       displayed = true;
       frame.hidden = false;
       $('waiting').hidden = true;
@@ -198,14 +223,13 @@ $('connect').addEventListener('submit', async (event) => {
   error('');
   try {
     const dpr = window.devicePixelRatio || 1;
-    const response = await post('join', {
+    const { ok, data } = await post('join', {
       code,
       width: Math.round(window.screen.width * dpr),
       height: Math.round(window.screen.height * dpr),
-    }, AbortSignal.timeout(4500));
-    const status = await response.json();
-    if (response.ok) show(status, true);
-    else error(status.message);
+    }, 4500);
+    if (ok) show(data, true);
+    else error(data.message);
   } catch { error('暂时无法连接 Mac，请确认接收地址仍有效。'); }
   finally {
     joining = false;
@@ -227,7 +251,7 @@ $('scale').addEventListener('click', () => {
 $('leave').addEventListener('click', async () => {
   $('leave').disabled = true;
   try {
-    await post('leave', {}, AbortSignal.timeout(2500));
+    await post('leave', {}, 2500);
     reset('');
   } catch { reset('已断开。Mac 将在约 25 秒后结束共享。'); }
   finally { $('leave').disabled = false; }

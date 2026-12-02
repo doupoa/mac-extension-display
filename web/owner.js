@@ -8,7 +8,7 @@ function render(state) {
   $('session').hidden = idle;
   $('stop').disabled = state.phase === 'stopping';
   $('connection').textContent = {
-    idle: '等待 Windows 连接', starting: '正在创建扩展屏', live: '正在共享扩展屏', stopping: '正在结束共享',
+    idle: '等待接收端连接', starting: '正在创建扩展屏', live: '正在共享扩展屏', stopping: '正在结束共享',
   }[state.phase];
   $('url').value = state.url;
   $('code').textContent = state.code?.replace(/^(....)/, '$1 ') || '';

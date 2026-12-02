@@ -256,7 +256,7 @@ async function onReceiver(request, response) {
     if (session) return json(response, 409, { message: 'Mac 已接受另一台设备的连接。' });
     if (!matchesCode(body?.code)) return json(response, 403, { message: '授权码有误或已过期。' });
     const size = sizeFrom(body);
-    if (!size) return json(response, 400, { message: '目前支持最大约 4K 的接收屏幕。请调整 Windows 的显示分辨率后重试。' });
+    if (!size) return json(response, 400, { message: '目前支持最大约 4K 的接收屏幕。请调低接收设备的显示分辨率后重试。' });
     session = { ...size, id: randomBytes(16).toString('hex'), token: randomBytes(32).toString('hex'),
       phase: 'starting', lastSeen: Date.now(), created: Date.now(), sequence: 0,
       frames: [], frameBytes: 0, keyframeRequested: false, updates: [] };
@@ -278,7 +278,7 @@ async function onReceiver(request, response) {
   }
   if (path.pathname === '/api/leave' && isPost(request, receiverOrigin)) {
     request.resume();
-    stop('Windows 已断开连接。');
+    stop('接收端已断开连接。');
     return json(response, 200, {});
   }
   if (path.pathname !== '/api/frame' || request.method !== 'GET') return send(response, 404);
@@ -400,7 +400,7 @@ setInterval(() => {
   if (!session && now >= codeUntil) issueCode();
   if (session?.phase === 'starting' && now - session.created > 18000) stop('Mac 未在 18 秒内完成显示器初始化。', true);
   if (session?.phase === 'live' && !session.sequence && now - session.created > 18000) stop('Mac 已启动采集，但未收到屏幕画面。', true);
-  if (session && now - session.lastSeen > 25000) stop('Windows 超过 25 秒未响应，共享已结束。');
+  if (session && now - session.lastSeen > 25000) stop('接收端超过 25 秒未响应，共享已结束。');
   if (session?.phase === 'stopping' && now - session.stopAt > 12000) command('quit');
   if (previous && now >= previous.until) previous = null;
   pruneAttempts(now);
