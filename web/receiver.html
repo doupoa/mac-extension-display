@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Mac 扩展屏 · Windows 接收</title>
+  <link rel="stylesheet" href="/ui.css">
+  <script src="/receiver.js" type="module"></script>
+</head>
+<body class="receiver-page">
+  <main class="panel receiver" id="pairing">
+    <header>
+      <div class="display-symbol" aria-hidden="true"></div>
+      <div><h1>Mac 扩展屏</h1><p>输入 Mac 上显示的授权码以连接</p></div>
+    </header>
+    <form id="connect">
+      <fieldset id="digits" aria-describedby="code-hint">
+        <legend>8 位授权码</legend>
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="第 1 位数字" autofocus>
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="第 2 位数字">
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="第 3 位数字">
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="第 4 位数字">
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="第 5 位数字">
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="第 6 位数字">
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="第 7 位数字">
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="第 8 位数字">
+      </fieldset>
+      <p class="small" id="code-hint" role="status">输满自动连接，也可以直接粘贴。</p>
+      <p class="error" id="error" role="alert" hidden></p>
+    </form>
+  </main>
+  <main id="screen" class="screen" hidden>
+    <canvas id="frame" aria-label="Mac 扩展屏画面" hidden></canvas>
+    <p id="waiting" role="status">正在创建 Mac 扩展屏…</p>
+    <div class="controls" id="controls">
+      <span id="size"></span>
+      <button id="scale" type="button">适应窗口</button>
+      <button id="full" type="button">进入全屏</button>
+      <button id="leave" type="button">断开</button>
+    </div>
+  </main>
+</body>
+</html>
